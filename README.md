@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI Workflow Studio with a natural-language task agent
 
 Describe a task in plain language to plan and run approved workflows. Upload a screen recording to generate a draft automatically, or teach a task live across desktop applications or in a dedicated browser. Review the learned targets, replay the workflow manually, then enable scheduling and local MCP access if appropriate. Browser runs save WebM videos. Desktop runs save MP4 videos.
@@ -211,3 +212,6 @@ python tests/integration.py
 The task tests cover matching, temporary values, optional model validation, single-use approval, cancellation and partial failures. The agent tests exercise ambiguous and renamed targets, correction memory, the manual review boundary, cancellation and outcome checks. The import tests run local OCR on both examples, verify native target resolution and check that drafts cannot run or enable unattended access. The scheduler and integration checks use temporary storage. The integration suite uses a real MCP stdio client and real Chromium. It substitutes a synthetic video stream for the interactive OS share picker. Run `python -m tests.demo` only to regenerate the bundled practice video and steps, with a display available or STUDIO_TEST_HEADLESS set to 1. This last command overwrites the sample assets.
 
 The app uses FastAPI, SQLite, Playwright, OpenCV, RapidOCR, ONNX Runtime, MSS, Tk, pynput, imageio-ffmpeg and the MCP Python SDK. The local frontend uses Inter and Lucide. Their licenses are included.
+=======
+# workflow_studio
+>>>>>>> 5e73bcd2791c95e3388a1a38d6fc738138ed6de1
