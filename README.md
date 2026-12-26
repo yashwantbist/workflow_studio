@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # AI Workflow Studio with a natural-language task agent
 
 Describe a task in plain language to plan and run approved workflows. Upload a screen recording to generate a draft automatically, or teach a task live across desktop applications or in a dedicated browser. Review the learned targets, replay the workflow manually, then enable scheduling and local MCP access if appropriate. Browser runs save WebM videos. Desktop runs save MP4 videos.
