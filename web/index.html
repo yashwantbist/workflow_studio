@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AI Workflow Studio</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/agent.css" />
+    <script defer src="/agent.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand"><img src="/mark.svg" alt="" />Workflow Studio</div>
+      <nav id="nav"></nav>
+      <div class="foot">
+        <button data-act="help">
+          <svg class="ic"><use href="icons.svg#circle-help" /></svg>Getting
+          started
+        </button>
+        <div class="machine"><i></i><span id="health">Connecting…</span></div>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <button data-act="menu" class="compact mobile" aria-label="Menu">
+          <svg class="ic"><use href="icons.svg#menu" /></svg></button
+        ><span class="crumb">My workspace</span
+        ><svg class="ic"><use href="icons.svg#chevron-right" /></svg
+        ><strong id="section">Workflows</strong>
+        <div class="spacer"></div>
+        <span class="protect"
+          ><svg class="ic"><use href="icons.svg#shield-check" /></svg>Stored
+          locally</span
+        >
+      </header>
+      <div id="content"><h1>Opening Studio…</h1></div>
+    </main>
+    <dialog id="dlg"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

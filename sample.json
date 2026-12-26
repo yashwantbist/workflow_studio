@@ -1,0 +1,114 @@
+{
+  "id": "sample",
+  "name": "Weekly sales report",
+  "url": "https://practice.studio.invalid/",
+  "created": "2026-12-25T21:02:30+00:00",
+  "video": "sample.webm",
+  "steps": [
+    {
+      "kind": "click",
+      "ms": 1422,
+      "path": "/",
+      "target": {
+        "label": "Last 30 days \u2304",
+        "name": "",
+        "id": "range",
+        "tag": "BUTTON",
+        "test": "",
+        "role": "submit",
+        "weights": {
+          "label": 1.322,
+          "name": 0.0,
+          "id": 1.322,
+          "test": 0.0
+        }
+      },
+      "label": "Last 30 days \u2304"
+    },
+    {
+      "kind": "click",
+      "ms": 2646,
+      "path": "/",
+      "target": {
+        "label": "Last 7 days",
+        "name": "",
+        "id": "",
+        "tag": "BUTTON",
+        "test": "",
+        "role": "submit",
+        "weights": {
+          "label": 1.807,
+          "name": 0.0,
+          "id": 0.485,
+          "test": 0.0
+        }
+      },
+      "label": "Last 7 days"
+    },
+    {
+      "kind": "click",
+      "ms": 3879,
+      "path": "/",
+      "target": {
+        "label": "All regions \u2304",
+        "name": "",
+        "id": "region",
+        "tag": "BUTTON",
+        "test": "",
+        "role": "submit",
+        "weights": {
+          "label": 1.322,
+          "name": 0.0,
+          "id": 1.322,
+          "test": 0.0
+        }
+      },
+      "label": "All regions \u2304"
+    },
+    {
+      "kind": "click",
+      "ms": 5097,
+      "path": "/",
+      "target": {
+        "label": "Canada",
+        "name": "",
+        "id": "",
+        "tag": "BUTTON",
+        "test": "",
+        "role": "submit",
+        "weights": {
+          "label": 1.807,
+          "name": 0.0,
+          "id": 0.485,
+          "test": 0.0
+        }
+      },
+      "label": "Canada"
+    },
+    {
+      "kind": "click",
+      "ms": 6312,
+      "path": "/",
+      "target": {
+        "label": "Generate report",
+        "name": "",
+        "id": "",
+        "tag": "BUTTON",
+        "test": "",
+        "role": "submit",
+        "weights": {
+          "label": 1.322,
+          "name": 0.0,
+          "id": 0.737,
+          "test": 0.0
+        }
+      },
+      "label": "Generate report"
+    }
+  ],
+  "events": 5,
+  "approved": true,
+  "tested": true,
+  "auto": false,
+  "kind": "browser"
+}
