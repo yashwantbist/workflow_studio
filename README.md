@@ -1,4 +1,3 @@
-
 # AI Workflow Studio with a natural-language task agent
 
 Describe a task in plain language to plan and run approved workflows. Upload a screen recording to generate a draft automatically, or teach a task live across desktop applications or in a dedicated browser. Review the learned targets, replay the workflow manually, then enable scheduling and local MCP access if appropriate. Browser runs save WebM videos. Desktop runs save MP4 videos.
@@ -163,7 +162,7 @@ If the text is missing, the assisted runner pauses. Fix the issue in the app if 
 4. Run manually and verify the result in the output video. A completed run means that all recorded actions executed. The app cannot verify a business outcome such as a report being correct.
 5. Choose **Schedule** after a successful test. Confirm unattended access only for trusted tasks. Choose hourly, daily or weekdays, set a time and check the time zone. Ottawa uses `America/Toronto`. One schedule per workflow is supported. Saving another replaces it.
 
-Unattended access grants **both** scheduling and local MCP access. To revoke both, disable MCP access for that workflow. Removing only the schedule leaves MCP access enabled. Editing the task or a failed or stopped run resets permission and clears the schedule. The bundled sample was tested during creation and is eligible for opt-in immediately.
+Unattended access enables scheduling and the local stdio connector. Browser-connected assistants also need your approval for each workflow. To revoke both, disable MCP access for that workflow. Removing only the schedule leaves MCP access enabled. Editing the task or a failed or stopped run resets permission and clears the schedule. The bundled sample was tested during creation and is eligible for opt-in immediately.
 
 ### Record other windows
 
@@ -171,7 +170,21 @@ Select **New recording → Record a screen guide**. Your browser asks you to sel
 
 ## Connect an MCP client
 
-Open **MCP connection** in Studio and copy the generated configuration. It uses the absolute paths to your installed Python interpreter and the connector. Merge the workflow-studio entry into the existing mcpServers object of a trusted local desktop client that supports stdio. Restart that client and leave Studio running. If you move the folder, regenerate the config. The connector reads its token from the local data folder. Do not copy the token into a chat.
+### Schedule tasks from a desktop assistant
+
+1. Start Studio with the updated launcher. Open **Schedules → Connect assistant** or **MCP connection**.
+2. Choose a tested workflow and enable unattended runs. You can try the bundled **Weekly sales report** first. Enabling a workflow also makes it available to the separate local stdio connector described below.
+3. Select **Continue with VS Code**, review the server installation in the desktop editor and start it. For other compatible desktop apps, select **Use another app**, copy the URL and add a Streamable HTTP MCP server in the app. The default address is `http://127.0.0.1:8765/mcp`.
+4. When your browser opens, check the app and local return address. Select the workflows it may manage and click **Allow access**. Cancel any request you did not start. Studio uses the local workspace for consent. No Google account or API key is needed.
+5. Ask “Schedule Weekly sales report every weekday at 8 AM in America/Toronto.” Open **Schedules** to verify the next run. The assistant can list shared workflows, replace one schedule per workflow or remove it. It cannot run a workflow directly or retrieve videos through this connection.
+
+Keep Studio running and the computer awake. **Disconnect** revokes the app’s access immediately. Existing schedules continue until removed in **Schedules**. Disabling unattended access clears that schedule and invalidates prior approvals for the workflow. Reconnect to share more workflows or renew access after 30 days.
+
+The endpoint requires an MCP client on this computer supporting OAuth dynamic registration, a port-specific HTTP loopback callback, resource indicators and S256 PKCE. It does not support cloud callbacks. Each browser request expires in five minutes and authorization codes are valid once for 60 seconds. Access tokens last up to one hour and refresh tokens rotate. Registration and grant records live in Studio’s local database. This single-user desktop app assumes trusted local OS access. Keep it on loopback.
+
+### Advanced local stdio connector
+
+Open **MCP connection → Advanced · Local stdio connector** in Studio and copy the generated configuration. It uses the absolute paths to your installed Python interpreter and the connector. Merge the workflow-studio entry into the existing mcpServers object of a trusted local desktop client that supports stdio. Restart that client and leave Studio running. If you move the folder, regenerate the config. The connector reads its token from the local data folder. Do not copy the token into a chat.
 
 | Tool | Effect |
 | --- | --- |
@@ -209,9 +222,6 @@ python -m tests.scheduler
 python tests/integration.py
 ```
 
-The task tests cover matching, temporary values, optional model validation, single-use approval, cancellation and partial failures. The agent tests exercise ambiguous and renamed targets, correction memory, the manual review boundary, cancellation and outcome checks. The import tests run local OCR on both examples, verify native target resolution and check that drafts cannot run or enable unattended access. The scheduler and integration checks use temporary storage. The integration suite uses a real MCP stdio client and real Chromium. It substitutes a synthetic video stream for the interactive OS share picker. Run `python -m tests.demo` only to regenerate the bundled practice video and steps, with a display available or STUDIO_TEST_HEADLESS set to 1. This last command overwrites the sample assets.
+The task tests cover matching, temporary values, optional model validation, single-use approval, cancellation and partial failures. The agent tests exercise ambiguous and renamed targets, correction memory, the manual review boundary, cancellation and outcome checks. The import tests run local OCR on both examples, verify native target resolution and check that drafts cannot run or enable unattended access. The scheduler and integration checks use temporary storage. The integration suite uses Chromium and real MCP HTTP and stdio clients. It checks browser approval, a schedule change and disconnection. It substitutes a synthetic video stream for the interactive OS share picker. Run `python -m tests.demo` only to regenerate the bundled practice video and steps, with a display available or STUDIO_TEST_HEADLESS set to 1. This last command overwrites the sample assets.
 
 The app uses FastAPI, SQLite, Playwright, OpenCV, RapidOCR, ONNX Runtime, MSS, Tk, pynput, imageio-ffmpeg and the MCP Python SDK. The local frontend uses Inter and Lucide. Their licenses are included.
-=======
-# workflow_studio
->>>>>>> 5e73bcd2791c95e3388a1a38d6fc738138ed6de1

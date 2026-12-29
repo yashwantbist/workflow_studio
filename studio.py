@@ -9,6 +9,7 @@ import shutil
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from urllib.parse import parse_qs
 from uuid import uuid4
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -18,8 +19,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-import memory as db
 import autolearn
+import memory as db
+import schedule_mcp
 import task_agent
 from engine import Capture, PRACTICE, origin, replay
 from desktop import DesktopCapture, replay_desktop
@@ -55,6 +57,7 @@ def idle(key):
 
 def disable(flow):
     flow["auto"] = False
+    flow["access_version"] = uuid4().hex
     flow.pop("schedule", None)
 
 
@@ -260,9 +263,15 @@ async def lifespan(app):
                 disable(f)
                 f["tested"] = False
                 db.put("flow", f)
+    auth = schedule_mcp.LocalOAuth(BASE)
+    server = schedule_mcp.build_server(auth, update_schedule)
+    app.state.oauth = auth
+    app.state.mcp = server.streamable_http_app()
+    app.state.mcp_paths = {route.path for route in app.state.mcp.routes}
     tasks = [asyncio.create_task(worker()), asyncio.create_task(timer())]
     try:
-        yield
+        async with server.session_manager.run():
+            yield
     finally:
         await autolearn.shutdown()
         if capture:
@@ -275,14 +284,32 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+class ScheduleRoutes:
+    """Dispatch SDK routes behind the same loopback checks as the Studio UI."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"] in app.state.mcp_paths:
+            return await app.state.mcp(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(ScheduleRoutes)
+
+
 @app.middleware("http")
 async def local_only(request: Request, call_next):
     global last_mcp
     h = request.headers
+    path = request.url.path
+    navigation = (path in {"/authorize", "/connect.html"} and request.method == "GET"
+                  and h.get("sec-fetch-mode") == "navigate")
     if (
         h.get("host") != f"127.0.0.1:{PORT}"
         or h.get("origin", BASE) != BASE
-        or h.get("sec-fetch-site", "none") not in {"same-origin", "none"}
+        or (not navigation and h.get("sec-fetch-site", "none") not in {"same-origin", "none"})
     ):
         return JSONResponse({"detail": "Use " + BASE}, 403)
     if request.url.path.startswith("/bridge"):
@@ -291,6 +318,14 @@ async def local_only(request: Request, call_next):
         ):
             return JSONResponse({"detail": "Invalid connector key"}, 403)
         last_mcp = now()
+    elif path in app.state.mcp_paths:
+        # The SDK validates PKCE and redirects. Reject conflicting token audiences too.
+        if path == "/token" and request.method == "POST":
+            if h.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded":
+                return JSONResponse({"error": "invalid_request"}, 400)
+            fields = parse_qs((await request.body()).decode(errors="replace"), keep_blank_values=True)
+            if "resource" in fields and fields["resource"] != [app.state.oauth.resource]:
+                return JSONResponse({"error": "invalid_target"}, 400)
     elif request.method != "GET" and h.get("x-studio") != "local":
         return JSONResponse({"detail": "Studio header required"}, 403)
     response = await call_next(request)
@@ -299,8 +334,25 @@ async def local_only(request: Request, call_next):
         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.get("/api/connections/review")
+async def review_connection(ticket: str):
+    return app.state.oauth.review(ticket)
+
+
+@app.post("/api/connections/decide")
+async def decide_connection(data: schedule_mcp.Decision):
+    return app.state.oauth.decide(data)
+
+
+@app.delete("/api/connections/{client_id}")
+async def disconnect(client_id: str):
+    app.state.oauth.disconnect(client_id)
+    return {"disconnected": True}
 
 
 @app.get("/api/state")
@@ -324,6 +376,8 @@ async def state():
         ),
         "result": last_capture,
         "last_mcp": last_mcp,
+        "connections": app.state.oauth.connections(),
+        "schedule_url": app.state.oauth.resource,
         "config": {"mcpServers": {"workflow-studio": config}},
     }
 
@@ -761,6 +815,8 @@ async def access(key: str, enabled: bool):
     if enabled:
         idle(key)
         require(f["tested"] and f["approved"], "Complete a manual test first.")
+        if not f["auto"]:
+            f["access_version"] = uuid4().hex
         f["auto"] = True
     else:
         disable(f)
@@ -778,8 +834,12 @@ class Spec(BaseModel):
 @app.post("/api/schedule/{key}")
 @app.post("/bridge/schedule/{key}")
 async def set_schedule(key: str, spec: Spec | None = None):
+    return update_schedule(key, spec.model_dump() if spec else None)
+
+
+def update_schedule(key, spec):
     idle(key)
-    return schedule(flow_for(key), spec.model_dump() if spec else None)
+    return schedule(flow_for(key), spec)
 
 
 @app.delete("/api/run/{key}")

@@ -8,12 +8,80 @@ import tempfile
 import subprocess
 import socket
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from mcp.client.auth import OAuthClientProvider
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.auth import OAuthClientMetadata
 import httpx
 from playwright.async_api import async_playwright
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 root = Path(__file__).resolve().parents[1]
+
+
+class SessionStorage:
+    tokens = client = None
+
+    async def get_tokens(self):
+        return self.tokens
+
+    async def set_tokens(self, tokens):
+        self.tokens = tokens
+
+    async def get_client_info(self):
+        return self.client
+
+    async def set_client_info(self, client_info):
+        self.client = client_info
+
+
+async def oauth_check(base, browser, page):
+    """The MCP SDK initiates OAuth. Playwright acts as the local operator."""
+    callback = "http://127.0.0.1:45505/callback"
+    consent = await browser.new_page()
+    consent.set_default_timeout(8000)
+    await consent.route(callback + "*", lambda route: route.fulfill(body="Connected"))
+
+    async def open_browser(url):
+        await consent.goto(url)
+
+    async def finish():
+        await consent.get_by_text("Schedule test client").wait_for()
+        assert await consent.locator("#allow").is_disabled()
+        await consent.get_by_role("checkbox", name="Weekly sales report", exact=False).check()
+        await consent.locator("#allow").click()
+        await consent.wait_for_url(callback + "*")
+        result = parse_qs(urlsplit(consent.url).query)
+        return result["code"][0], result["state"][0]
+
+    address = base + "/mcp"
+    store = SessionStorage()
+    auth = OAuthClientProvider(
+        server_url=address,
+        client_metadata=OAuthClientMetadata(
+            client_name="Schedule test client", redirect_uris=[callback],
+            token_endpoint_auth_method="none",
+        ),
+        storage=store, redirect_handler=open_browser, callback_handler=finish,
+    )
+    async with httpx.AsyncClient(auth=auth, trust_env=False, follow_redirects=True) as http:
+        async with streamable_http_client(address, http_client=http) as (reader, writer, _):
+            async with ClientSession(reader, writer) as client:
+                await client.initialize()
+                assert len((await client.list_tools()).tools) == 3
+                result = await client.call_tool("schedule_workflow", {
+                    "workflow_id": "sample", "frequency": "daily", "time": "07:10",
+                    "zone": "America/Toronto",
+                })
+                assert not result.isError, result.content
+                await page.get_by_text("Schedule test client", exact=True).wait_for()
+                await page.get_by_text("Daily at 07:10", exact=False).first.wait_for()
+                await page.get_by_role("button", name="Disconnect", exact=True).click()
+                await page.locator("dialog").get_by_role("button", name="Disconnect", exact=True).click()
+                await page.get_by_text("Schedule test client", exact=True).wait_for(state="detached")
+    await consent.close()
+    print("Browser consent, MCP OAuth, schedule update and disconnect passed", flush=True)
 
 
 async def check(base):
@@ -46,6 +114,8 @@ async def check(base):
             await click("Schedules")
             await page.get_by_text("Weekly sales report").wait_for()
             await click("MCP connection")
+            await oauth_check(base, browser, page)
+            await page.get_by_text("Advanced · Local stdio connector").click()
             await page.locator("pre").wait_for()
             print("Browser scheduling passed", flush=True)
             cfg = (await http.get("/api/state")).json()["config"]["mcpServers"][
