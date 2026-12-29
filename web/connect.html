@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Connect an assistant · Workflow Studio</title>
+    <link rel="icon" href="/mark.svg">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/connect.css">
+    <script defer src="/connect.js"></script>
+  </head>
+  <body class="consent">
+    <article class="panel">
+      <div class="logo"><img src="/mark.svg" width="34" alt="">Workflow Studio</div>
+      <h1>Share your schedules?</h1>
+      <p id="status" role="status">Checking the connection request…</p>
+      <section hidden>
+        <div class="client">
+          <strong id="client"></strong>
+          <small id="callback"></small>
+        </div>
+        <p>Only continue if you started this request. The app supplies its own name.</p>
+        <fieldset>
+          <legend>Choose workflows to share</legend>
+          <div id="choices"></div>
+        </fieldset>
+        <p id="terms">This app can view, change and remove the selected schedules for 30 days. Scheduled runs perform real actions and record video. The app cannot start a run directly or read videos.</p>
+        <div class="actions">
+          <button id="deny">Cancel</button>
+          <button id="allow" class="primary" disabled>Allow access</button>
+        </div>
+      </section>
+      <a href="/#connections" id="home" hidden>Return to Studio</a>
+    </article>
+  </body>
+</html>

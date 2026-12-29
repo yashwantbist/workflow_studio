@@ -38,7 +38,7 @@ const pages = {
 };
 const newBtn = btn("new", "New recording", "circle-dot", "primary");
 let state = { flows: [], runs: [] },
-  page = "Workflows",
+  page = location.hash === "#connections" ? "MCP connection" : "Workflows",
   selected,
   watching = false,
   currentClip,
@@ -371,6 +371,7 @@ function schedules() {
     title(
       "Schedules",
       "Keep Studio running. Desktop tasks require an unlocked display and visible target windows.",
+      btn("page", "Connect assistant", "plug", "", "MCP connection"),
     ) +
     `<div class="panel">${
       state.flows
@@ -395,28 +396,48 @@ function schedules() {
   );
 }
 function mcp() {
+  const flows = state.flows.filter((f) => ["browser", "desktop"].includes(f.kind));
+  const enabled = flows.filter((f) => f.auto && f.approved && f.tested);
+  const clients = state.connections || [];
+  const link = "vscode:mcp/install?" + encodeURIComponent(JSON.stringify({
+    name: "workflow-studio-schedules", type: "http", url: state.schedule_url,
+  }));
+  const sample = clients.flatMap((c) => c.workflows).map((id) => flow(id)).find(Boolean);
+  const prompt = sample
+    ? "Schedule " + sample.name + " every weekday at 8 AM in " +
+      (Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto") + "."
+    : "List the workflows I can schedule.";
   return (
-    title(
-      "MCP connection",
-      "Connect a local AI assistant through the Model Context Protocol.",
-    ) +
-    `<div class="panel inside"><div class="between"><h2>Local server · stdio</h2>${flag(state.last_mcp ? "Last request " + fmt(state.last_mcp) : "Awaiting first request", state.last_mcp ? "green" : "")}</div>
-   <p>Merge this entry into your desktop MCP client configuration, then restart the client. Keep Studio running.</p>
-   <pre>${esc(JSON.stringify(state.config, null, 2))}</pre>${btn("copy", "Copy configuration", "copy", "primary")}
-   <div class="notice">Try “List my workflows, then run Weekly sales report and show me the video.” Only workflows with unattended access appear. An enabled client can also change schedules.</div></div>
-   <h2 class="sub">Workflow permissions</h2><div class="panel">${
-     state.flows
-       .filter((f) => ["browser", "desktop"].includes(f.kind))
-       .map((f) =>
-         row(
-           "plug",
-           f.name,
-           f.auto ? "Unattended runs enabled" : "Access off",
-           btn("access", f.auto ? "Disable" : "Enable", "", "compact", f.id),
-         ),
-       )
-       .join("") || empty("No workflows yet.")
-   }</div>`
+    title("MCP connection", "Manage recurring tasks from an assistant on this computer.",
+      btn("page", "View schedules", "calendar-clock", "", "Schedules")) +
+    `<div class="panel inside connect-card">
+      <div class="between"><h2>Connect an assistant</h2>
+        ${flag(clients.length ? clients.length + " connected" : "Local access", clients.length ? "green" : "", "shield-check")}</div>
+      ${enabled.length ? `<p>Install the connection, start the server in your assistant, then choose which schedules to share in your browser.</p>
+        <div class="row">
+          <a class="btn primary" href="${esc(link)}">${icon("plug")}Continue with VS Code</a>
+          ${btn("otherClient", "Use another app", "link-2")}
+        </div>
+        <p class="steps">You can change schedules by asking your assistant. Keep Studio running and your computer awake.</p>
+        <div class="notice">Try asking “${esc(prompt)}”</div>` :
+        `<p>First, enable unattended runs for a workflow you’ve tested. You’ll choose what to share when you connect.</p>
+        <div class="row">${flows.length ? btn("pickWorkflow", "Choose a workflow", "workflow", "primary") : newBtn}</div>`}
+    </div>
+    ${clients.length ? `<h2 class="sub">Connected apps</h2><div class="panel">${clients.map((c) =>
+      row("plug", c.name,
+        (c.workflows.map((key) => flow(key)?.name).join(", ") || "No shared workflows") +
+        " · Expires " + fmt(c.expires * 1000),
+        btn("disconnect", "Disconnect", "", "compact", c.id))).join("")}</div>` : ""}
+    <h2 class="sub">Unattended workflows</h2>
+    <div class="panel">${flows.map((f) =>
+      row("workflow", f.name, f.auto ? scheduleText(f) : f.tested ? "Ready to enable" : "Manual test required",
+        btn("access", f.auto ? "Disable" : "Enable", "", "compact", f.id))
+    ).join("") || empty("Teach a workflow first.", newBtn)}</div>
+    <details class="panel inside legacy"><summary>Advanced · Local stdio connector</summary>
+      <p>This separate connector can also run all enabled workflows immediately and retrieve video links. Disconnecting an app above does not disable stdio.</p>
+      <p>${state.last_mcp ? "Last request " + fmt(state.last_mcp) : "Awaiting first request"}</p>
+      <pre>${esc(JSON.stringify(state.config, null, 2))}</pre>${btn("copy", "Copy configuration", "copy")}
+    </details>`
   );
 }
 function render() {
@@ -1069,6 +1090,31 @@ async function act(action, id, el) {
         time: $("#time").value,
         zone: $("#zone").value.trim(),
       });
+      break;
+    case "pickWorkflow":
+      return modal("Choose a workflow", state.flows
+        .filter((v) => ["browser", "desktop"].includes(v.kind))
+        .map((v) => row("workflow", v.name, v.tested ? "Ready to enable" : "Manual test required",
+          btn("access", "Select", "", "compact", v.id))).join(""));
+    case "otherClient":
+      return modal("Connect another app",
+        `<p>In a desktop app with MCP over HTTP and OAuth support, add a server using this address.</p>
+        <pre>${esc(state.schedule_url)}</pre>
+        ${btn("copyUrl", "Copy server URL", "copy", "primary")}
+        <p>Start the connection in your app. In the browser, check the app name, choose workflows and select <b>Allow access</b>.</p>
+        <div class="hint">Requires a local callback and dynamic client registration. Cloud assistants cannot reach this address.</div>`);
+    case "copyUrl":
+      await navigator.clipboard.writeText(state.schedule_url);
+      el.textContent = "Copied";
+      return;
+    case "disconnect": {
+      const client = state.connections.find((c) => c.id === id);
+      return modal("Disconnect this assistant?",
+        `<p>${esc(client.name)} will lose schedule access. Existing schedules will keep running. Remove them in Schedules to stop future runs.</p>
+        ${actions(btn("disconnectNow", "Disconnect", "", "danger", id))}`);
+    }
+    case "disconnectNow":
+      await api("connections/" + id, undefined, "DELETE");
       break;
     case "copy":
       await navigator.clipboard.writeText(
